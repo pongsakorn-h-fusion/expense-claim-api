@@ -6,6 +6,21 @@
   <title>Expense Claims</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23155e4b'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='monospace'>฿</text></svg>">
   <link rel="stylesheet" href="styles.css">
+  <!-- Three.js from the CDN, pinned to one version with SRI hashes. Only the 3D overview uses it. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    },
+    "integrity": {
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "sha384-GY5FqjttLCFRt/McQbyaVdCk2O1IQtOeX8Py6NfD89BIAsIyJFRl4UgSXrk2vXAk",
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js": "sha384-aJoe4qqS/DgF2jh9njAuvA6QIveJYoCuYOfYjdFY8P3eawzmc9bEQ40jq2TvOyuP",
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js": "sha384-S52/WAm3DaIIFna675h5dmavqea/akLlPFtPdnzgWWhnz+/nMqR6PPsSXPOd8Gpw",
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/renderers/CSS2DRenderer.js": "sha384-9CXQqRjuKfYvfHem9p/LPU6b7PaeeiDuC/gp1qRz3bEV9txWG5wi9XhrkE/0/Dn9"
+    }
+  }
+  </script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -22,19 +37,40 @@
         <span>เดือน</span>
         <input type="month" id="month">
       </label>
+      <button class="btn ghost" id="reset-demo" type="button" title="คืนค่าใบเบิกตัวอย่าง 10 รายการ (POST /demo/reset)">↺ รีเซ็ตข้อมูล</button>
       <a class="btn ghost" href="/claims/export.csv" id="export" download="claims.csv">Export CSV</a>
-      <button class="btn primary" id="new-claim" type="button">+ สร้างใบเบิก</button>
+      <button class="btn primary" id="new-claim" type="button" title="คีย์ลัด: N">+ สร้างใบเบิก <kbd>N</kbd></button>
     </div>
   </header>
 
   <main>
     <section class="kpis" id="kpis" aria-label="สรุปตามสถานะ"></section>
 
+    <div class="overview-row">
+    <section class="card overview3d" aria-labelledby="o3d-title">
+      <div class="card-head">
+        <h2 id="o3d-title">ภาพรวม 3D <small>หมวด × สถานะ ของเดือนที่เลือก</small></h2>
+        <p class="hint" id="o3d-hint">ลากเพื่อหมุน · scroll เพื่อซูม · คลิกแท่งเพื่อกรองตาราง</p>
+      </div>
+      <div class="stage3d" id="stage3d" role="img" aria-label="กราฟแท่ง 3 มิติ ยอดเงินแยกตามหมวดและสถานะ">
+        <p class="stage-msg" id="stage-msg">กำลังโหลด Three.js…</p>
+      </div>
+    </section>
+
+    <section class="card feed-card" aria-labelledby="feed-title">
+      <div class="card-head">
+        <h2 id="feed-title">ความเคลื่อนไหว</h2>
+        <span class="live-pill" id="live" data-state="connecting" title="เชื่อมต่อ GET /events (Server-Sent Events) — ลอง POST /claims ด้วย curl แล้วดูหน้านี้อัปเดตเอง">กำลังเชื่อมต่อ</span>
+      </div>
+      <ol class="feed" id="feed"></ol>
+    </section>
+    </div>
+
     <div class="grid">
       <section class="card claims" aria-labelledby="claims-title">
         <div class="card-head">
           <h2 id="claims-title">รายการใบเบิก <span class="count" id="claim-count"></span></h2>
-          <input type="search" id="search" placeholder="ค้นหา id หรือรายละเอียด…" aria-label="ค้นหา">
+          <input type="search" id="search" placeholder="ค้นหา id หรือรายละเอียด…  ( / )" aria-label="ค้นหา">
         </div>
         <div class="filters">
           <div class="chips" id="status-chips" role="group" aria-label="กรองตามสถานะ"></div>
@@ -44,7 +80,16 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>ID</th><th>วันที่</th><th>พนักงาน</th><th>รายละเอียด</th><th>หมวด</th><th class="num">ยอดรวม (฿)</th><th>ใบเสร็จ</th><th>สถานะ</th></tr>
+              <tr>
+                <th><button type="button" class="sort" data-sort="id">ID</button></th>
+                <th><button type="button" class="sort" data-sort="date">วันที่</button></th>
+                <th><button type="button" class="sort" data-sort="employeeId">พนักงาน</button></th>
+                <th>รายละเอียด</th>
+                <th><button type="button" class="sort" data-sort="category">หมวด</button></th>
+                <th class="num"><button type="button" class="sort" data-sort="total">ยอดรวม (฿)</button></th>
+                <th>ใบเสร็จ</th>
+                <th><button type="button" class="sort" data-sort="status">สถานะ</button></th>
+              </tr>
             </thead>
             <tbody id="claim-rows"></tbody>
           </table>
@@ -53,6 +98,10 @@
       </section>
 
       <aside class="side">
+        <section class="card" aria-labelledby="burnup-title">
+          <h2 id="burnup-title">ยอดสะสมเทียบงบทีม <small>submitted + approved</small></h2>
+          <div id="burnup" class="burnup"></div>
+        </section>
         <section class="card" aria-labelledby="cat-title">
           <h2 id="cat-title">ตามหมวด <small>submitted + approved</small></h2>
           <div id="categories" class="bars"></div>
@@ -91,6 +140,11 @@
         <label>หมวด <select name="category" id="f-category"></select><span class="err" data-err="category"></span></label>
         <label class="wide">รายละเอียด <input name="description" placeholder="เช่น Client lunch"><span class="err" data-err="description"></span></label>
         <label class="wide"><span>ลิงก์ใบเสร็จ <span class="muted">(ไม่บังคับ)</span></span><input name="receiptUrl" placeholder="https://receipts.example.test/r/…"><span class="err" data-err="receiptUrl"></span></label>
+      </div>
+      <div class="budget-preview" id="f-budget" hidden>
+        <div class="bar-label"><span id="f-budget-text"></span><span class="mono" id="f-budget-num"></span></div>
+        <div class="track"><div class="fill" id="f-budget-spent"></div><div class="fill add" id="f-budget-add"></div></div>
+        <p class="hint">ข้อมูลประกอบจาก <code>GET /employees/:id/budget</code> — API ไม่ได้บังคับงบ</p>
       </div>
       <fieldset class="lines">
         <legend>รายการ</legend>

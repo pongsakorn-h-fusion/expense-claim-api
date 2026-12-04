@@ -1,8 +1,6 @@
 # Lab 4 · Test-first: ห้ามเบิกซ้ำด้วยใบเสร็จเดิม (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 4` และขึ้นต้นทุก prompt ด้วย `[Lab 4]` (ข้อย่อย เช่น `[Lab 4-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 4` · ขึ้นต้นทุก prompt ด้วย `[Lab 4]` (ข้อย่อย เช่น `[Lab 4-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — เทคนิค 4 Verify First
 
@@ -29,6 +27,7 @@ Branch นี้แก้ bug ยอดรวมแล้ว และมี ins
 2. ขั้นแรก: เขียน test ที่ fail ด้วยเหตุผลที่ถูกก่อน
 3. implement ทีละขั้นจน test ทั้งชุดผ่าน
 4. ให้ AI review diff หา edge case ที่ยังไม่ครอบ
+5. (เสริม) ดูผลจริงบน dashboard — `npm start` เปิด `http://localhost:3000` กด **+ สร้างใบเบิก** แล้วใส่ลิงก์ใบเสร็จของ CLM-0001 (`https://receipts.example.test/r/1001`): ต้องเห็น error ใต้ช่อง · ยกเลิก CLM-0001 แล้วส่งใหม่ต้องผ่าน
 
 ## Checklist (5 ข้อ)
 
@@ -41,10 +40,6 @@ Branch นี้แก้ bug ยอดรวมแล้ว และมี ins
 ## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 42
 
 **Mode:** ขั้น 1 ใช้ Plan (หรือ Ask) · ขั้น 2–4 ใช้ Agent · **Model:** เดิม · session ใหม่
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/validate.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### 1 · ขอแผนก่อน (Plan mode)
 

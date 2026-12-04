@@ -1,4 +1,4 @@
-import { listEmployees } from "../employees";
+import { listEmployees, type Employee } from "../employees";
 import { CATEGORIES, STATUSES, type Category, type Claim, type ClaimStatus } from "./types";
 
 export interface Bucket {
@@ -24,6 +24,17 @@ export interface ClaimSummary {
   byEmployee: EmployeeSpend[];
 }
 
+export interface EmployeeBudget extends EmployeeSpend {
+  month: string;
+  /** monthlyBudget − spent; negative when over budget. */
+  remaining: number;
+}
+
+/** Rejected and cancelled claims do not use up budget. */
+export function countsAsSpend(claim: Claim): boolean {
+  return claim.status === "submitted" || claim.status === "approved";
+}
+
 function emptyBuckets<K extends string>(keys: readonly K[]): Record<K, Bucket> {
   return Object.fromEntries(keys.map((k) => [k, { count: 0, amount: 0 }])) as Record<K, Bucket>;
 }
@@ -38,7 +49,7 @@ export function buildSummary(claims: Claim[], month?: string): ClaimSummary {
   for (const c of inMonth) {
     byStatus[c.status].count += 1;
     byStatus[c.status].amount += c.total;
-    if (c.status === "submitted" || c.status === "approved") {
+    if (countsAsSpend(c)) {
       byCategory[c.category].count += 1;
       byCategory[c.category].amount += c.total;
       spent.set(c.employeeId, (spent.get(c.employeeId) ?? 0) + c.total);
@@ -56,5 +67,20 @@ export function buildSummary(claims: Claim[], month?: string): ClaimSummary {
       monthlyBudget: e.monthlyBudget,
       spent: spent.get(e.id) ?? 0,
     })),
+  };
+}
+
+/** One employee's budget position for a month (YYYY-MM). */
+export function buildBudget(claims: Claim[], employee: Employee, month: string): EmployeeBudget {
+  const spent = claims
+    .filter((c) => c.employeeId === employee.id && c.date.startsWith(month) && countsAsSpend(c))
+    .reduce((sum, c) => sum + c.total, 0);
+  return {
+    employeeId: employee.id,
+    name: employee.name,
+    monthlyBudget: employee.monthlyBudget,
+    month,
+    spent,
+    remaining: employee.monthlyBudget - spent,
   };
 }
