@@ -13,7 +13,7 @@ describe("claims API", () => {
   it("lists the seeded claims", async () => {
     const res = await request(app).get("/claims");
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(3);
+    expect(res.body).toHaveLength(10);
   });
 
   it("creates a claim", async () => {
@@ -25,7 +25,7 @@ describe("claims API", () => {
       lines: [{ description: "Lunch", amount: 480, quantity: 1 }],
     });
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ id: "CLM-0004", status: "submitted", total: 480 });
+    expect(res.body).toMatchObject({ id: "CLM-0011", status: "submitted", total: 480 });
   });
 
   it("returns 400 for an invalid claim", async () => {
