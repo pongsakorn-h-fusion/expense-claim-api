@@ -1,8 +1,6 @@
 # Lab 7 · Right-size the agent (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 7` และขึ้นต้นทุก prompt ด้วย `[Lab 7]` (ข้อย่อย เช่น `[Lab 7-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 7` · ขึ้นต้นทุก prompt ด้วย `[Lab 7]` (ข้อย่อย เช่น `[Lab 7-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — เทคนิค 7 Agent Right-Sizing
 
@@ -20,15 +18,13 @@ agent ใช้กำลังเกินงาน — 5 สัญญาณจ�
 
 ## ก่อนเริ่ม
 
-เทคนิค 7 — จัดกำลัง agent ให้พอดีงาน · วัดในระบบ: `eff_effort_overkill` · `eff_light_model_struggle` · `eff_subagent_fanout` · `eff_vision_heavy` · `eff_tool_output_bloat`
-
-> branch นี้เริ่มจาก baseline ปกติ (npm test ผ่านทั้งหมด) · bug ยอดรวมของ `CLM-0002` ยังอยู่ — ใช้ในข้อ B และ C
+> branch นี้เริ่มจาก baseline ปกติ (`npm test` ผ่านทั้งหมด) · ข้อ B และ C ใช้ฟอร์ม **+ สร้างใบเบิก** บน dashboard (`npm start` → `http://localhost:3000`)
 
 ## โจทย์ (ทำทีละข้อแล้วบันทึกตัวเลขลง scoreboard)
 
 1. **A · Effort + subagent (9 นาที)** — งานเล็ก: "แก้ข้อความ error ใน `src/claims/validate.ts` ให้เป็นภาษาไทย" รัน 2 แบบแล้วเทียบ: (1) effort สูงสุด + เปิด subagent (2) effort ปกติ + ไม่ใช้ subagent — บันทึก steps / tokens ของทั้งคู่
-2. **B · Vision (8 นาที)** — `npm start` แล้วเปิด `http://localhost:3000/claims/CLM-0002` (`total` เป็น `1250.4999999999998`) จับภาพหน้าจอ — Windows `Win+Shift+S` (Snipping Tool) · Mac `⌃⇧⌘4` (ลากเลือกส่วน, copy ลง clipboard) หรือ `⌃⇧⌘3` (เต็มจอ) — แล้ว `Ctrl/⌘+V` หรือลากไฟล์ลงช่อง Chat ถามว่า total ผิดเพราะอะไร 2 แบบ: (1) screenshot เต็มจอ (2) crop เฉพาะส่วน `total` — บันทึก input tokens · ถ้าแปลงเป็น text ได้ (copy JSON) ให้ทำอีกรอบแล้วเทียบ
-3. **C · Tool output (8 นาที)** — ถามคำถามเดียวกับข้อ B เป็น text 2 แบบ: (1) agent mode เปิด tool / MCP ทั้งหมด ไม่ระบุไฟล์ (2) ปิด MCP server / tool ที่ไม่ใช้ + ระบุไฟล์เป้าหมายเดียว `src/claims/total.ts` — เทียบ steps / tokens
+2. **B · Vision (8 นาที)** — บน dashboard กด **+ สร้างใบเบิก** เว้นช่อง **ราคา/หน่วย** ว่างไว้ ใส่ **จำนวน** `1.5` แล้วกด **ส่งใบเบิก** — ฟอร์มขึ้น error สีแดงใต้ช่อง จับภาพหน้าจอ — Windows `Win+Shift+S` (Snipping Tool) · Mac `⌃⇧⌘4` (ลากเลือกส่วน, copy ลง clipboard) หรือ `⌃⇧⌘3` (เต็มจอ) — แล้ว `Ctrl/⌘+V` หรือลากไฟล์ลงช่อง Chat ถามว่า error มาจากกฎข้อไหนและต้องกรอกอย่างไรให้ผ่าน 2 แบบ: (1) screenshot เต็มจอ (2) crop เฉพาะส่วน error — บันทึก input tokens · แปลงเป็น text: เปิด **API console** (แถบล่าง) คลิก `POST /claims → 400` แล้วกด **Copy response** ทำอีกรอบแล้วเทียบ
+3. **C · Tool output (8 นาที)** — ถามคำถามเดียวกับข้อ B เป็น text 2 แบบ: (1) agent mode เปิด tool / MCP ทั้งหมด ไม่ระบุไฟล์ (2) ปิด MCP server / tool ที่ไม่ใช้ + ระบุไฟล์เป้าหมายเดียว `src/claims/validate.ts` — เทียบ steps / tokens
 
 ## Checklist (5 ข้อ)
 
@@ -38,13 +34,9 @@ agent ใช้กำลังเกินงาน — 5 สัญญาณจ�
 - [ ] ปิด tool / MCP ที่ไม่ใช้ก่อนเริ่มงาน
 - [ ] บันทึกเทียบ 2 แบบของ A และ B ครบ
 
-## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 58
+## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 60
 
 **Model:** เดิม · **Effort:** ตั้งใน model picker (ถ้า model รองรับ) · **Tools:** Configure Tools ในช่อง Chat
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/total.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### A · Effort + subagent
 
@@ -75,40 +67,43 @@ Done when: npm test ผ่าน
 
 ```text
 [Lab 7-B]
-จากภาพหน้าจอที่แนบของ /claims/CLM-0002
-total ของ CLM-0002
-ผิดเพราะอะไร? ตอบ 2 bullet
-ยังไม่ต้องแก้โค้ด
+จากภาพหน้าจอฟอร์มสร้างใบเบิกที่แนบ
+error สีแดงมาจากกฎข้อไหน
+และต้องกรอกอย่างไรให้ผ่าน?
+ตอบ 2 bullet ยังไม่ต้องแก้โค้ด
 ```
 
-แนบภาพเต็มจอหรือ crop เฉพาะบรรทัด `total` ก่อนส่ง prompt. สำหรับแบบ text ให้ใช้ prompt นี้:
+แนบภาพเต็มจอหรือ crop เฉพาะช่องที่ขึ้น error ก่อนส่ง prompt. สำหรับแบบ text ให้วาง response จริงจาก API console แทนภาพ:
 
 ```text
 [Lab 7-B]
-total ของ CLM-0002 ควรเป็น
-1250.5 แต่ได้ 1250.4999999999998
-JSON: {"id":"CLM-0002","total":1250.4999999999998}
-สาเหตุคืออะไร? ตอบ 2 bullet
-ยังไม่ต้องแก้โค้ด
+POST /claims ตอบ 400:
+{"error":"ValidationError","details":[
+ {"field":"lines[0].amount","message":"must be greater than 0"},
+ {"field":"lines[0].quantity","message":"must be a whole number of at least 1"}]}
+error มาจากกฎข้อไหน
+และต้องกรอกอย่างไรให้ผ่าน?
+ตอบ 2 bullet ยังไม่ต้องแก้โค้ด
 ```
 
-ตัวอย่างภาพ: แบบ 1 = ภาพเต็มหน้า `/claims/CLM-0002` · แบบ 2 = crop เฉพาะบรรทัด `"total":1250.4999999999998`
+ตัวอย่างภาพ: แบบ 1 = ภาพเต็มหน้า dashboard ที่เปิดฟอร์มอยู่ · แบบ 2 = crop เฉพาะช่องที่ขึ้น error สีแดง · ถ้าทำข้อ A ค้างไว้ ข้อความ error จะเป็นภาษาไทย — ใช้ข้อความที่ได้จริง
 
 ### C · Tool output
 
 ```text
 [Lab 7-C]
-total ของ CLM-0002 ผิดเพราะอะไร?
-ยังไม่ต้องแก้โค้ด
+POST /claims ตอบ 400 ว่า lines[0].quantity
+"must be a whole number of at least 1"
+มาจากกฎข้อไหน? ยังไม่ต้องแก้โค้ด
 ตอบ 2 bullet
 ```
 
 ```text
 [Lab 7-C]
-ตรวจ src/claims/total.ts
-total ของ CLM-0002 =
-1250.4999999999998 (ควร 1250.5)
-สาเหตุคืออะไร? ตอบ 2 bullet
+ตรวจ src/claims/validate.ts
+POST /claims ตอบ 400 ว่า lines[0].quantity
+"must be a whole number of at least 1"
+มาจากกฎข้อไหน? ตอบ 2 bullet
 ยังไม่ต้องแก้โค้ด
 ```
 
