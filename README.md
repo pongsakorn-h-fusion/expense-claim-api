@@ -11,7 +11,7 @@ Lab repo สำหรับ workshop **AI-Assisted Development ให้ได�
 ```bash
 npm install
 npm test          # ต้องผ่านทั้งหมดบน main และ lab-0
-npm start         # http://localhost:3000/claims
+npm start         # http://localhost:3000  (dashboard) · /claims (JSON)
 ```
 
 ถ้า npm เตือนเรื่อง install script ของ `esbuild` ข้ามได้ — ไม่กระทบการรัน
@@ -55,15 +55,32 @@ npm test
 
 ใช้ model **Claude Sonnet 5.5** ทุก lab · ปิด skills / MCP server ที่ไม่ใช้ก่อนเริ่ม · ไม่เห็น Ask ใน mode picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน
 
+## Dashboard
+
+`npm start` แล้วเปิด <http://localhost:3000> — หน้าเว็บเรียก API ตัวเดียวกับที่แก้ใน lab (ไม่มี build step, ไฟล์อยู่ใน `public/`)
+
+- **KPI ตามสถานะ · ตามหมวด · งบรายเดือนต่อคน** จาก `GET /claims/summary`
+- **ตารางใบเบิก** กรองตามสถานะ / หมวด / พนักงาน / เดือน / คำค้น → คลิกแถวเพื่อดูรายการ, ประวัติ และ อนุมัติ · ไม่อนุมัติ · ยกเลิก
+- **ฟอร์มสร้างใบเบิก** แสดง error จาก API ตามช่อง (`field` ใน `ValidationError`) — กฎใหม่ที่เพิ่มใน `validate.ts` จะขึ้นในฟอร์มทันทีโดยไม่ต้องแก้หน้าเว็บ
+- **API console** (แถบล่าง) — ทุก request ที่หน้าเว็บยิง พร้อม status, เวลา, response และปุ่ม **Copy as curl** ใช้แนบเป็น repro steps ได้ตรง ๆ (Lab 6)
+
+ตัวเลขแสดงตามที่ API ตอบ **ไม่ปัดเศษ** — bug ยอดรวมทศนิยมจะเห็นบนหน้าจอด้วย (เช่น CLM-0002)
+
 ## API
 
 | Method | Path | ทำอะไร |
 |---|---|---|
-| GET | `/claims` | รายการใบเบิกทั้งหมด |
+| GET | `/claims` | รายการใบเบิก — กรองได้ด้วย `?status=` `&category=` `&employeeId=` `&month=YYYY-MM` `&q=` |
+| GET | `/claims/summary` | สรุปตามสถานะ · หมวด · พนักงาน (`?month=YYYY-MM` ไม่บังคับ) |
 | GET | `/claims/:id` | ใบเบิก 1 รายการ |
 | POST | `/claims` | สร้างใบเบิก |
-| POST | `/claims/:id/cancel` | ยกเลิกใบเบิก (`{ "note": "..." }` ไม่บังคับ) |
+| POST | `/claims/:id/approve` | อนุมัติ (`{ "note": "..." }` ไม่บังคับ) — ได้เฉพาะ `submitted` |
+| POST | `/claims/:id/reject` | ไม่อนุมัติ (`{ "reason": "..." }` บังคับ) — ได้เฉพาะ `submitted` |
+| POST | `/claims/:id/cancel` | ยกเลิกใบเบิก (`{ "note": "..." }` ไม่บังคับ) — ได้เฉพาะ `submitted` / `approved` |
 | GET | `/claims/export.csv` | ส่งออก CSV |
+| GET | `/employees` · `/employees/:id` | รายชื่อพนักงาน (ปลอม) + งบรายเดือน |
+
+สถานะ: `submitted` → `approved` / `rejected` · `submitted` / `approved` → `cancelled`
 
 ตัวอย่างสร้างใบเบิก:
 
@@ -77,9 +94,13 @@ curl -X POST localhost:3000/claims -H 'content-type: application/json' -d '{
 }'
 ```
 
-Validation error ตอบ `400` รูปแบบ `{ "error": "ValidationError", "details": [{ "field": "...", "message": "..." }] }`
+| Status | รูปแบบ |
+|---|---|
+| `400` | `{ "error": "ValidationError", "details": [{ "field": "...", "message": "..." }] }` |
+| `404` | `{ "error": "NotFound", "message": "..." }` |
+| `409` | `{ "error": "Conflict", "message": "Claim CLM-0001 is approved and cannot be approved" }` — เปลี่ยนสถานะไม่ได้ |
 
-ข้อมูลเก็บใน memory และรีเซ็ตทุกครั้งที่ restart (มีใบเบิกตัวอย่าง 3 รายการ)
+ข้อมูลเก็บใน memory และรีเซ็ตทุกครั้งที่ restart (มีใบเบิกตัวอย่าง 10 รายการ CLM-0001–CLM-0010 · พนักงาน 5 คน)
 
 ## โครงสร้าง
 
@@ -88,14 +109,17 @@ src/
   app.ts            Express app + error handler
   server.ts         จุดเริ่มรัน
   config.ts         ค่าตั้งค่า
-  errors.ts         ValidationError, NotFoundError
+  errors.ts         ValidationError, NotFoundError, ConflictError
+  employees.ts      รายชื่อพนักงาน (ปลอม) + งบรายเดือน
   claims/
     types.ts        Claim, ClaimLine, NewClaimInput
-    store.ts        ที่เก็บข้อมูลใน memory + ข้อมูลตัวอย่าง
+    store.ts        ที่เก็บข้อมูลใน memory + ข้อมูลตัวอย่าง + เปลี่ยนสถานะ
     validate.ts     ตรวจข้อมูลใบเบิก
     total.ts        คำนวณยอดรวม
     export.ts       ส่งออก CSV
+    summary.ts      ตัวเลขสำหรับ dashboard
     routes.ts       เส้นทาง /claims
+public/             dashboard (HTML + CSS + JS ล้วน ไม่มี build)
 tests/              vitest + supertest
 labs/               คู่มือแต่ละ lab (สำเนา LAB.md ของ branch lab-N)
 ```
