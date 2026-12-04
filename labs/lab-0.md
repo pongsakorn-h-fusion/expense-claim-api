@@ -1,8 +1,6 @@
 # Lab 0 · Baseline — ทำแบบที่ทำปกติ (15 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 0` และขึ้นต้นทุก prompt ด้วย `[Lab 0]` (ข้อย่อย เช่น `[Lab 0-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 0` · ขึ้นต้นทุก prompt ด้วย `[Lab 0]` (ข้อย่อย เช่น `[Lab 0-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด
 
@@ -24,8 +22,6 @@ Lab 0 คือ **baseline** — ทำโจทย์ A แบบที่ท�
 4. ปิด skills และ MCP server ที่ติดตั้งไว้ใช้งานอื่น (Configure Tools) — ทุกคนเริ่มจากสภาพเดียวกัน
 
 Prompt baseline (ขึ้นต้นด้วย tag แล้วพิมพ์แบบที่ทำทุกวัน):
-
-คัดลอกข้อความใน code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
 
 ```text
 [Lab 0]

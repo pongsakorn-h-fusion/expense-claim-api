@@ -1,5 +1,6 @@
-// Expense Claims dashboard: plain ES module, no build step, no dependencies.
+// Expense Claims dashboard: plain ES modules, no build step.
 // Every API call goes through api() so it shows up in the API console.
+import { renderBurnup } from "./burnup.js";
 
 const STATUS = {
   submitted: { label: "รออนุมัติ" },
@@ -9,13 +10,21 @@ const STATUS = {
 };
 const CATEGORY = { travel: "เดินทาง", meal: "อาหาร", hotel: "ที่พัก", other: "อื่น ๆ" };
 
+/** Sent as X-Client-Id so this tab can tell its own changes apart from live events caused elsewhere. */
+const CLIENT_ID = crypto.randomUUID?.() ?? `tab-${Math.random().toString(36).slice(2)}`;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 const state = {
   employees: [],
   claims: [],
   summary: null,
   filter: { status: "", category: "", employeeId: "", q: "" },
+  sort: { key: "", order: "asc" }, // key "" = the API's default order
   month: "",
   openId: null,
+  monthClaims: [],
+  scene3d: null,
+  serverStartedAt: null,
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -51,14 +60,26 @@ function fmt(n) {
 const fmtDate = (iso) =>
   new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 
+const relativeTime = new Intl.RelativeTimeFormat("th", { numeric: "auto" });
+function ago(iso) {
+  const seconds = (Date.parse(iso) - Date.now()) / 1000;
+  const abs = Math.abs(seconds);
+  if (abs < 45) return "เมื่อสักครู่";
+  if (abs < 3600) return relativeTime.format(Math.round(seconds / 60), "minute");
+  if (abs < 86400) return relativeTime.format(Math.round(seconds / 3600), "hour");
+  return relativeTime.format(Math.round(seconds / 86400), "day");
+}
+
 function employeeName(id) {
   return state.employees.find((e) => e.id === id)?.name ?? id;
 }
 
-function toast(message, kind = "") {
-  const el = h("div", { class: `toast ${kind}` }, message);
+/** @param {string | {kind?: string, onclick?: () => void}} [options] a kind ("error", "live") or options */
+function toast(message, options = {}) {
+  const { kind = "", onclick } = typeof options === "string" ? { kind: options } : options;
+  const el = h("div", { class: `toast ${kind}${onclick ? " clickable" : ""}`, onclick }, message);
   $("#toasts").append(el);
-  setTimeout(() => el.remove(), 3800);
+  setTimeout(() => el.remove(), onclick ? 6000 : 3800);
 }
 
 /** Turns an error response into one readable line. */
@@ -71,9 +92,10 @@ function errorText(res) {
 
 // ---------------------------------------------------------------- API + console
 
-async function api(method, path, body) {
+/** @param {{auto?: boolean}} [options] auto = background refresh, shown dimmed in the API console */
+async function api(method, path, body, { auto = false } = {}) {
   const started = performance.now();
-  const init = { method, headers: {} };
+  const init = { method, headers: { "x-client-id": CLIENT_ID } };
   if (body !== undefined) {
     init.headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
@@ -89,7 +111,7 @@ async function api(method, path, body) {
     data = { error: "NetworkError", message: "ติดต่อ API ไม่ได้ — ยังรัน npm start อยู่ไหม?" };
   }
   const ms = Math.round(performance.now() - started);
-  logRequest({ method, path, body, status, data, ms });
+  logRequest({ method, path, body, status, data, ms, auto });
   return { ok: status >= 200 && status < 300, status, data };
 }
 
@@ -97,7 +119,8 @@ function shellQuote(s) {
   return `'${s.replaceAll("'", `'\\''`)}'`;
 }
 
-function toCurl({ method, path, body }) {
+function toCurl({ method, path, body, curl }) {
+  if (curl) return curl;
   const parts = ["curl"];
   if (method !== "GET") parts.push(`-X ${method}`);
   parts.push(shellQuote(`${location.origin}${path}`));
@@ -116,28 +139,39 @@ async function copy(text, what) {
   }
 }
 
+let consoleShowsUserRequest = false;
+
+/** Adds one row to the API console: an HTTP request, or a live event (method "EVT"). */
 function logRequest(entry) {
-  const statusClass = `st-${String(entry.status)[0] || 5}`;
-  $("#console-last").textContent = `${entry.method} ${entry.path} → ${entry.status || "ERR"} · ${entry.ms} ms`;
+  const isEvent = entry.method === "EVT";
+  const statusText = entry.status || "ERR";
+  const statusClass = isEvent ? "st-2" : `st-${String(entry.status)[0] || 5}`;
+  const timing = entry.ms === undefined ? "" : `${entry.ms} ms`;
+
+  // The collapsed bar keeps showing the last request the user caused, not background refreshes.
+  if (!entry.auto || !consoleShowsUserRequest) {
+    $("#console-last").textContent = `${entry.method} ${entry.path} → ${statusText}${timing ? ` · ${timing}` : ""}`;
+    consoleShowsUserRequest = !entry.auto;
+  }
 
   const response = typeof entry.data === "string" ? entry.data : JSON.stringify(entry.data, null, 2);
   const detail = h("div", { class: "req-detail", hidden: true },
     entry.body !== undefined ? h("pre", {}, `// request\n${JSON.stringify(entry.body, null, 2)}`) : null,
-    h("pre", {}, `// response ${entry.status}\n${response ?? ""}`),
+    h("pre", {}, `// ${isEvent ? "event" : `response ${entry.status}`}\n${response ?? ""}`),
     h("div", { class: "row" },
       h("button", { type: "button", onclick: () => copy(toCurl(entry), "curl") }, "Copy as curl"),
-      h("button", { type: "button", onclick: () => copy(response ?? "", "response") }, "Copy response"),
+      h("button", { type: "button", onclick: () => copy(response ?? "", isEvent ? "event" : "response") }, isEvent ? "Copy event" : "Copy response"),
     ),
   );
-  const row = h("div", { class: "req", onclick: () => { detail.hidden = !detail.hidden; } },
+  const row = h("div", { class: `req${entry.auto ? " auto" : ""}`, onclick: () => { detail.hidden = !detail.hidden; } },
     h("span", { class: `method m-${entry.method}` }, entry.method),
     h("span", { class: "path" }, entry.path),
-    h("span", { class: `status ${statusClass}` }, entry.status || "ERR"),
-    h("span", { class: "ms" }, `${entry.ms} ms`),
+    h("span", { class: `status ${statusClass}` }, statusText),
+    h("span", { class: "ms" }, timing),
   );
   const log = $("#console-log");
   log.prepend(h("li", {}, row, detail));
-  while (log.children.length > 50) log.lastElementChild.remove();
+  while (log.children.length > 60) log.lastElementChild.remove();
 }
 
 function setupConsole() {
@@ -151,23 +185,29 @@ function setupConsole() {
 
 // ---------------------------------------------------------------- data loading
 
+const hasTableFilter = () => Object.values(state.filter).some(Boolean);
+
 function claimsQuery() {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(state.filter)) if (v) params.set(k, v);
   if (state.month) params.set("month", state.month);
+  if (state.sort.key) {
+    params.set("sort", state.sort.key);
+    params.set("order", state.sort.order);
+  }
   const qs = params.toString();
   return qs ? `/claims?${qs}` : "/claims";
 }
 
-async function loadClaims() {
-  const res = await api("GET", claimsQuery());
+async function loadClaims({ auto = false } = {}) {
+  const res = await api("GET", claimsQuery(), undefined, { auto });
   if (!res.ok) return toast(errorText(res), "error");
   state.claims = res.data;
   renderClaims();
 }
 
 async function loadSummary() {
-  const res = await api("GET", state.month ? `/claims/summary?month=${state.month}` : "/claims/summary");
+  const res = await api("GET", state.month ? `/claims/summary?month=${state.month}` : "/claims/summary", undefined, { auto: true });
   if (!res.ok) return toast(errorText(res), "error");
   state.summary = res.data;
   renderKpis();
@@ -175,7 +215,156 @@ async function loadSummary() {
   renderBudgets();
 }
 
-const refresh = () => Promise.all([loadClaims(), loadSummary()]);
+/** All claims of the selected month (ignoring table filters) for the 3D overview. */
+async function loadMatrix() {
+  if (hasTableFilter()) {
+    const res = await api("GET", state.month ? `/claims?month=${state.month}` : "/claims", undefined, { auto: true });
+    if (!res.ok) return;
+    state.monthClaims = res.data;
+  } else {
+    state.monthClaims = state.claims; // the table already holds the whole month
+  }
+  updateScene();
+}
+
+async function loadTrend() {
+  const box = $("#burnup");
+  if (!state.month) {
+    box.replaceChildren(h("p", { class: "muted small" }, "เลือกเดือนเพื่อดูยอดสะสมเทียบงบ"));
+    return;
+  }
+  const res = await api("GET", `/claims/trend?month=${state.month}`, undefined, { auto: true });
+  if (res.ok) renderBurnup(box, res.data, fmt);
+}
+
+async function loadActivity() {
+  const res = await api("GET", "/claims/activity?limit=12", undefined, { auto: true });
+  if (res.ok) renderActivity(res.data);
+}
+
+async function refresh() {
+  await Promise.all([loadClaims({ auto: true }), loadSummary(), loadTrend(), loadActivity()]);
+  await loadMatrix();
+}
+
+// ---------------------------------------------------------------- live updates (Server-Sent Events)
+
+function setLive(mode) {
+  const el = $("#live");
+  el.dataset.state = mode;
+  el.textContent = { on: "Live", off: "ขาดการเชื่อมต่อ", connecting: "กำลังเชื่อมต่อ" }[mode];
+}
+
+/**
+ * Keeps one EventSource open on GET /events. When another tab, curl or a test script changes a claim,
+ * the dashboard refreshes by itself. EventSource reconnects on its own after an API restart.
+ */
+function connectLive() {
+  if (!("EventSource" in window)) return setLive("off");
+  const source = new EventSource("/events");
+  source.addEventListener("hello", (e) => {
+    const { startedAt } = JSON.parse(e.data);
+    if (state.serverStartedAt) {
+      const restarted = startedAt !== state.serverStartedAt;
+      toast(restarted ? "API เริ่มใหม่ — ข้อมูลกลับเป็นชุดตัวอย่าง" : "เชื่อมต่อ API ได้อีกครั้ง");
+      refresh();
+    }
+    state.serverStartedAt = startedAt;
+    setLive("on");
+  });
+  for (const type of ["claim.created", "claim.status", "store.reset"]) {
+    source.addEventListener(type, (e) => onLiveEvent(JSON.parse(e.data)));
+  }
+  source.addEventListener("error", () => setLive("off"));
+}
+
+let liveTimer;
+let liveFlashId;
+
+function onLiveEvent(event) {
+  const own = event.clientId === CLIENT_ID;
+  logRequest({
+    method: "EVT",
+    path: `${event.type}${event.claim ? ` · ${event.claim.id}` : ""}`,
+    status: "live",
+    data: event,
+    auto: own,
+    curl: `curl -N ${location.origin}/events`,
+  });
+  if (event.claim) state.scene3d?.pulse(event.claim);
+  if (own) return; // this tab made the change and has already refreshed
+
+  if (event.type === "store.reset") {
+    toast("ข้อมูลถูกรีเซ็ตเป็นชุดตัวอย่าง", "live");
+  } else {
+    const c = event.claim;
+    const what = event.type === "claim.created" ? "ใบเบิกใหม่" : STATUS[c.status]?.label ?? c.status;
+    toast(`Live · ${c.id} ${what} · ฿${fmt(c.total)} — คลิกเพื่อดู`, { kind: "live", onclick: () => showClaim(c) });
+    liveFlashId = c.id;
+  }
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(async () => {
+    await refresh();
+    if (liveFlashId) renderClaims(liveFlashId);
+    if (state.openId && state.openId === liveFlashId) openDrawer(state.openId);
+    liveFlashId = undefined;
+  }, 150);
+}
+
+/** Opens a claim, switching the month filter first when the claim is outside it. */
+async function showClaim(claim) {
+  if (state.month && !claim.date.startsWith(state.month)) {
+    state.month = claim.date.slice(0, 7);
+    $("#month").value = state.month;
+    await refresh();
+  }
+  openDrawer(claim.id);
+}
+
+// ---------------------------------------------------------------- 3D overview (Three.js via CDN)
+
+function matrixCells() {
+  const cells = new Map();
+  for (const c of state.monthClaims) {
+    const key = `${c.category}|${c.status}`;
+    const cell = cells.get(key) ?? { category: c.category, status: c.status, count: 0, amount: 0 };
+    cell.count += 1;
+    cell.amount += c.total;
+    cells.set(key, cell);
+  }
+  return [...cells.values()];
+}
+
+function updateScene() {
+  if (!state.scene3d) return;
+  state.scene3d.update(matrixCells());
+  state.scene3d.highlight(state.filter);
+}
+
+async function initScene() {
+  const stage = $("#stage3d");
+  try {
+    const { createScene3D } = await import("./scene3d.js");
+    state.scene3d = createScene3D(stage, {
+      categories: CATEGORY,
+      statuses: Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, v.label])),
+      format: fmt,
+      onPick: ({ category, status }) => {
+        const same = state.filter.category === category && state.filter.status === status;
+        state.filter.category = same ? "" : category;
+        $("#category-filter").value = state.filter.category;
+        setFilter("status", same ? "" : status);
+      },
+    });
+    $("#stage-msg").remove();
+    updateScene();
+  } catch (err) {
+    console.warn("3D overview disabled:", err);
+    $("#stage-msg").textContent = "โหลด Three.js จาก CDN ไม่ได้ (offline หรือ network บล็อก) — ส่วนอื่นของ dashboard ใช้งานได้ตามปกติ";
+    $("#o3d-hint").hidden = true;
+    stage.classList.add("failed");
+  }
+}
 
 // ---------------------------------------------------------------- rendering
 
@@ -183,10 +372,30 @@ function badge(status) {
   return h("span", { class: `badge s-${status}` }, STATUS[status]?.label ?? status);
 }
 
+const kpiShown = {}; // amount last drawn per status, so a changed number counts up from it
+
+function countUp(el, from, to) {
+  if (from === to || reducedMotion.matches) return;
+  const started = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / 600);
+    if (t >= 1 || !el.isConnected) {
+      el.textContent = `฿${fmt(to)}`;
+      return;
+    }
+    el.textContent = `฿${fmt(Math.round(from + (to - from) * (1 - (1 - t) ** 3)))}`;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function renderKpis() {
   const s = state.summary;
   $("#kpis").replaceChildren(...Object.keys(STATUS).map((key) => {
     const b = s.byStatus[key];
+    const amount = h("div", { class: "amount" }, `฿${fmt(b.amount)}`);
+    countUp(amount, kpiShown[key] ?? 0, b.amount);
+    kpiShown[key] = b.amount;
     return h("button", {
       type: "button",
       class: `kpi s-${key}`,
@@ -195,7 +404,7 @@ function renderKpis() {
       onclick: () => setFilter("status", state.filter.status === key ? "" : key),
     },
       h("div", { class: "label" }, h("span", {}, STATUS[key].label), h("span", { class: "count" }, `${b.count} ใบ`)),
-      h("div", { class: "amount" }, `฿${fmt(b.amount)}`),
+      amount,
     );
   }));
 }
@@ -251,6 +460,24 @@ function renderClaims(flashId) {
   $("#claim-count").textContent = `${rows.length} ใบ`;
 }
 
+let feedShown = null; // entries already on screen, so only new ones slide in
+
+function renderActivity(entries) {
+  const keyOf = (e) => `${e.claimId}|${e.at}|${e.status}`;
+  $("#feed").replaceChildren(...entries.map((e) =>
+    h("li", { class: `feed-item s-${e.status}${feedShown && !feedShown.has(keyOf(e)) ? " new" : ""}` },
+      h("button", { type: "button", onclick: () => openDrawer(e.claimId) },
+        h("span", { class: "dot" }),
+        h("span", { class: "feed-main" },
+          h("span", { class: "feed-title" }, h("span", { class: "mono" }, e.claimId), ` · ${STATUS[e.status]?.label ?? e.status}`),
+          h("span", { class: "feed-sub" }, `${e.description || "(ไม่มีรายละเอียด)"} · ${employeeName(e.employeeId)} · ฿${fmt(e.total)}`),
+          e.note ? h("span", { class: "feed-note" }, `“${e.note}”`) : null,
+        ),
+        h("time", { datetime: e.at, title: fmtDate(e.at) }, ago(e.at)),
+      ))));
+  feedShown = new Set(entries.map(keyOf));
+}
+
 function renderFilters() {
   $("#status-chips").replaceChildren(
     ...[["", "ทั้งหมด"], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])].map(([key, label]) =>
@@ -267,7 +494,30 @@ function setFilter(key, value) {
   state.filter[key] = value;
   renderFilters();
   if (state.summary) renderKpis();
+  state.scene3d?.highlight(state.filter);
   loadClaims();
+}
+
+/** Column headers sort on the server (GET /claims?sort=&order=): asc → desc → back to the default order. */
+function setupSort() {
+  const buttons = document.querySelectorAll("th button[data-sort]");
+  const paint = () => {
+    for (const btn of buttons) {
+      const active = btn.dataset.sort === state.sort.key;
+      btn.closest("th").setAttribute("aria-sort", !active ? "none" : state.sort.order === "asc" ? "ascending" : "descending");
+    }
+  };
+  for (const btn of buttons) {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.sort;
+      if (state.sort.key !== key) state.sort = { key, order: "asc" };
+      else if (state.sort.order === "asc") state.sort.order = "desc";
+      else state.sort = { key: "", order: "asc" };
+      paint();
+      loadClaims();
+    });
+  }
+  paint();
 }
 
 // ---------------------------------------------------------------- drawer
@@ -275,7 +525,10 @@ function setFilter(key, value) {
 async function openDrawer(id) {
   state.openId = id;
   const res = await api("GET", `/claims/${encodeURIComponent(id)}`);
-  if (!res.ok) return toast(errorText(res), "error");
+  if (!res.ok) {
+    state.openId = null;
+    return toast(errorText(res), "error");
+  }
   renderDrawer(res.data);
   $("#drawer-backdrop").hidden = false;
   $("#drawer").classList.add("open");
@@ -396,10 +649,50 @@ function removeLine(btn) {
   updateLiveTotal();
 }
 
+// Same naive sum the API uses, so the preview matches what the API will return.
+const liveTotal = () => readLines().reduce((sum, l) => sum + l.amount * l.quantity, 0);
+
 function updateLiveTotal() {
-  // Same naive sum the API uses, so the preview matches what the API will return.
-  const total = readLines().reduce((sum, l) => sum + l.amount * l.quantity, 0);
-  $("#f-total").textContent = fmt(total);
+  $("#f-total").textContent = fmt(liveTotal());
+  renderFormBudget();
+}
+
+let formBudget = null; // { key: "EMP-001|2026-11", data } from GET /employees/:id/budget
+
+/** Fetches the employee's budget for the claim's month, once per employee + month. */
+async function loadFormBudget() {
+  const form = $("#claim-form");
+  const month = form.date.value.slice(0, 7);
+  const key = `${form.employeeId.value}|${month}`;
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    formBudget = null;
+  } else if (formBudget?.key !== key) {
+    formBudget = { key, data: null };
+    const res = await api("GET", `/employees/${encodeURIComponent(form.employeeId.value)}/budget?month=${month}`, undefined, { auto: true });
+    if (formBudget?.key !== key) return; // the form moved on while this was loading
+    formBudget.data = res.ok ? res.data : null;
+  }
+  renderFormBudget();
+}
+
+/** Budget impact of the claim being typed. Information only: the API does not enforce budgets. */
+function renderFormBudget() {
+  const box = $("#f-budget");
+  const b = formBudget?.data;
+  box.hidden = !b;
+  if (!b) return;
+  const adding = liveTotal();
+  const after = b.spent + adding;
+  const over = after > b.monthlyBudget;
+  const pct = (v) => `${Math.min(100, Math.max(0, (v / b.monthlyBudget) * 100))}%`;
+  $("#f-budget-text").textContent = `งบ ${b.name} · ${b.month}`;
+  $("#f-budget-num").textContent = over
+    ? `เกินงบ ฿${fmt(after - b.monthlyBudget)}`
+    : `ใช้ไป ${fmt(b.spent)} + ใบนี้ ${fmt(adding)} / ${fmt(b.monthlyBudget)}`;
+  $("#f-budget-num").classList.toggle("over-text", over);
+  $("#f-budget-spent").style.width = pct(b.spent);
+  $("#f-budget-add").style.width = pct(Math.min(adding, b.monthlyBudget - Math.min(b.spent, b.monthlyBudget)));
+  $("#f-budget-add").classList.toggle("over", over);
 }
 
 function clearErrors() {
@@ -427,6 +720,7 @@ function openForm() {
   form.date.value = new Date().toISOString().slice(0, 10);
   $("#f-lines").replaceChildren(lineRow(0));
   updateLiveTotal();
+  loadFormBudget();
   $("#claim-dialog").showModal();
 }
 
@@ -465,10 +759,58 @@ function setupForm() {
     $("#f-lines").append(lineRow($("#f-lines").children.length));
     updateLiveTotal();
   });
+  $("#f-employee").addEventListener("change", loadFormBudget);
+  $("#claim-form").date.addEventListener("change", loadFormBudget);
   $("#claim-form").addEventListener("submit", submitForm);
   for (const btn of document.querySelectorAll("#claim-dialog [data-close]")) {
     btn.addEventListener("click", () => $("#claim-dialog").close());
   }
+}
+
+// ---------------------------------------------------------------- demo reset + keyboard shortcuts
+
+/** Two clicks instead of a confirm() dialog: the first arms the button for 3 seconds. */
+function setupReset() {
+  const btn = $("#reset-demo");
+  const label = btn.textContent;
+  let armed;
+  const disarm = () => {
+    clearTimeout(armed);
+    armed = undefined;
+    btn.textContent = label;
+    btn.classList.remove("danger");
+  };
+  btn.addEventListener("click", async () => {
+    if (!armed) {
+      btn.textContent = "กดอีกครั้งเพื่อยืนยัน";
+      btn.classList.add("danger");
+      armed = setTimeout(disarm, 3000);
+      return;
+    }
+    disarm();
+    const res = await api("POST", "/demo/reset", {});
+    if (!res.ok) return toast(errorText(res), "error");
+    closeDrawer();
+    toast(`รีเซ็ตแล้ว — ใบเบิกตัวอย่าง ${res.data.claims} รายการ`);
+    await refresh();
+  });
+}
+
+function setupShortcuts() {
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.openId && !$("#claim-dialog").open) return closeDrawer();
+    const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]");
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || $("#claim-dialog").open) return;
+    if (e.key === "n" || e.key === "N") {
+      e.preventDefault();
+      openForm();
+    } else if (e.key === "/") {
+      e.preventDefault();
+      $("#search").focus();
+    } else if (e.key === "?") {
+      toast("คีย์ลัด: N = สร้างใบเบิก · / = ค้นหา · Esc = ปิด");
+    }
+  });
 }
 
 // ---------------------------------------------------------------- boot
@@ -476,7 +818,10 @@ function setupForm() {
 async function boot() {
   setupConsole();
 
-  const [emps, all] = await Promise.all([api("GET", "/employees"), api("GET", "/claims")]);
+  const [emps, all] = await Promise.all([
+    api("GET", "/employees", undefined, { auto: true }),
+    api("GET", "/claims", undefined, { auto: true }),
+  ]);
   if (!emps.ok || !all.ok) {
     toast("โหลดข้อมูลไม่สำเร็จ — ดูรายละเอียดใน API console", "error");
     return;
@@ -508,13 +853,15 @@ async function boot() {
 
   $("#drawer-close").addEventListener("click", closeDrawer);
   $("#drawer-backdrop").addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.openId && !$("#claim-dialog").open) closeDrawer();
-  });
 
   setupForm();
+  setupSort();
+  setupReset();
+  setupShortcuts();
   renderFilters();
+  initScene(); // async, never blocks the rest of the dashboard
   await refresh();
+  connectLive();
 }
 
 boot();

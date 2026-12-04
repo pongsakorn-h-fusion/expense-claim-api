@@ -1,8 +1,6 @@
 # Lab 1 · เขียน prompt กำกวมใหม่ให้ชัด (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 1` และขึ้นต้นทุก prompt ด้วย `[Lab 1]` (ข้อย่อย เช่น `[Lab 1-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 1` · ขึ้นต้นทุก prompt ด้วย `[Lab 1]` (ข้อย่อย เช่น `[Lab 1-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — เทคนิค 1 Specific Request
 
@@ -45,7 +43,7 @@ Done when:  ...
 Output: ตาราง ไฟล์ · ฟังก์ชัน · เหตุผล ไม่เกิน 5 แถว
 ```
 
-หรืออ่านโค้ดเอง 5 นาทีเพื่อหาว่าแต่ละข้อควรแก้ตรงไหน — ลอง `npm start` แล้วเปิด `/claims` และ `/claims/export.csv` ดูผลจริง
+หรืออ่านโค้ดเอง 5 นาทีเพื่อหาว่าแต่ละข้อควรแก้ตรงไหน — ลอง `npm start` แล้วเปิด dashboard `http://localhost:3000` ดูผลจริง: ยอดรวมของ CLM-0002 ในตาราง · ช่องวันที่ในฟอร์ม **+ สร้างใบเบิก** · ปุ่ม **Export CSV**
 
 ## Checklist (5 ข้อ)
 
@@ -60,10 +58,6 @@ Output: ตาราง ไฟล์ · ฟังก์ชัน · เหตุ
 **Mode:** Agent · **Model:** เดิมจาก Lab 0 · **Session:** ใหม่ ต่อ 1 โจทย์
 
 แนะนำให้ลองเขียนเอง 5 นาทีก่อน แล้วค่อยเทียบกับ prompt ด้านล่าง
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/validate.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### 1 · “แก้ bug ยอดรวมหน่อย”
 

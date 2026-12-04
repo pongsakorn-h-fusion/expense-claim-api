@@ -1,8 +1,6 @@
 # Lab 8 · Post-test — โจทย์ A เดิม ด้วย 7 เทคนิค (20 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 8` และขึ้นต้นทุก prompt ด้วย `[Lab 8]` (ข้อย่อย เช่น `[Lab 8-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 8` · ขึ้นต้นทุก prompt ด้วย `[Lab 8]` (ข้อย่อย เช่น `[Lab 8-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด
 
@@ -34,13 +32,9 @@ Branch นี้คือ **จุดเริ่มต้นเดียวก�
 - [ ] ไม่แก้ไฟล์นอก scope และไม่มี secret / ข้อมูลจริงใน prompt
 - [ ] Review diff ก่อน accept ทุกครั้ง
 
-## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 60
+## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 62
 
 **Mode:** Plan → Agent · **Model:** Sonnet 5.5 (= Lab 0) · **Session:** ใหม่ · ปิดแท็บ / MCP / skills ที่ไม่ใช้
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/validate.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### 1 · Prompt แรก — ครบ 7 เทคนิค (Plan / Agent)
 
