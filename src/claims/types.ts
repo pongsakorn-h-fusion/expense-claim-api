@@ -1,4 +1,5 @@
-export type ClaimStatus = "submitted" | "approved" | "cancelled";
+export const STATUSES = ["submitted", "approved", "rejected", "cancelled"] as const;
+export type ClaimStatus = (typeof STATUSES)[number];
 
 export const CATEGORIES = ["travel", "meal", "hotel", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -38,4 +39,14 @@ export interface NewClaimInput {
   description: string;
   lines: ClaimLine[];
   receiptUrl?: string;
+}
+
+export interface ClaimFilter {
+  status?: string;
+  category?: string;
+  employeeId?: string;
+  /** YYYY-MM, matched against the expense date. */
+  month?: string;
+  /** Free-text search on id and description (case-insensitive). */
+  q?: string;
 }
