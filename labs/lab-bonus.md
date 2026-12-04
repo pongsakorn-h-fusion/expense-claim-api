@@ -1,8 +1,6 @@
 # Lab 9 (Bonus) · สร้าง Skill ของทีม (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 9` และขึ้นต้นทุก prompt ด้วย `[Lab 9]` (ข้อย่อย เช่น `[Lab 9-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab
->
-> **Model:** Claude Sonnet 5.5 (เดิม) · **Mode:** Agent · session ใหม่ต่อข้อ · lab นี้เป็น bonus — **ไม่นับใน scoreboard /45**
+> chat ชื่อ `Lab 9` · ขึ้นต้นทุก prompt ด้วย `[Lab 9]` (ข้อย่อย เช่น `[Lab 9-A]`) · model **Claude Sonnet 5.5** (เดิม) · mode Agent · session ใหม่ต่อข้อ · bonus — **ไม่นับใน scoreboard /45** — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — Instructions · Skills · Agents
 
@@ -59,8 +57,6 @@ npm test
 **Mode:** Agent · **Skill:** `.github/skills/<ชื่อ>/SKILL.md` · **Session:** ใหม่ ต่อข้อ
 
 > เลือก code block ที่ระบุ platform ให้ตรงกับ GitHub Copilot Chat หรือ GitHub Copilot CLI แล้วคัดลอกไปใช้ได้ทันที
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/validate.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### A · สร้าง skill
 

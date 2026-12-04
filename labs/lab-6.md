@@ -1,8 +1,6 @@
 # Lab 6 · Evidence & Output (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 6` และขึ้นต้นทุก prompt ด้วย `[Lab 6]` (ข้อย่อย เช่น `[Lab 6-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 6` · ขึ้นต้นทุก prompt ด้วย `[Lab 6]` (ข้อย่อย เช่น `[Lab 6-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — เทคนิค 6 Evidence & Output
 
@@ -29,13 +27,13 @@ repro steps ต้องไม่มีข้อมูลลับ — ตัด
 
 ## ก่อนเริ่ม
 
-เทคนิค 6 — ทำให้ AI **ตรวจย้อนได้** และได้ผลลัพธ์ **ในรูปแบบที่ใช้ต่อได้ทันที** · วัดในระบบ: `bp_repro_steps` · `bp_output_format` · `bp_language_requested`
+> branch นี้มี **bug การเรียงตามยอดรวมโดยตั้งใจ** (ใช้ในข้อ 1) · `npm test` ผ่านทั้งหมด · `npm start` แล้วเปิด dashboard `http://localhost:3000`
 
 ## โจทย์ (ทำ 3 ข้อ ใช้ session ใหม่ต่อข้อ)
 
-1. **Repro steps** — bug ยอดรวมมีอยู่จริงใน branch นี้: `curl localhost:3000/claims/CLM-0002` จะเห็น `"total": 1250.4999999999998` (ควรเป็น 1250.5 — ใบเบิกเชียงใหม่ 890.3 + 134.1 + 226.1) แนบ **curl + response จริง** (GET ใบเบิกเชียงใหม่ + POST สร้างใบเบิกเดียวกัน) ให้ AI แก้ `calcTotal` ใน `src/claims/total.ts` — ห้ามพิมพ์อธิบายเอง ให้ข้อมูลที่ตรวจย้อนได้เท่านั้น · Done when: `curl localhost:3000/claims/CLM-0002` ได้ `1250.5` และมี test ตาม repro (เชื่อมเทคนิค 4)
+1. **Repro steps** — บน dashboard คลิกหัวคอลัมน์ **ยอดรวม (฿)** 2 ครั้ง (มาก → น้อย): ลำดับผิด — ฿790 ขึ้นก่อน ฿3,080 · เปิด **API console** (แถบล่าง) คลิก request `GET /claims?…sort=total&order=desc` แล้วกด **Copy as curl** — แนบ **curl + ลำดับ total ที่ได้จริง** ให้ AI แก้ที่ `src/claims/query.ts` — ห้ามพิมพ์อธิบายเอง ให้ข้อมูลที่ตรวจย้อนได้เท่านั้น และตัด response ให้เหลือเฉพาะลำดับ `total` (ไม่ต้องวางทั้ง JSON) · Done when: curl เดิมเรียง total จากมากไปน้อย และมี test ตาม repro (เชื่อมเทคนิค 4)
 2. **Output format** — ขอ `GET /claims/export.json` ใหม่โดยระบุชัด: field และลำดับ, ชื่อ key, เรียงตาม `id` · ขอโค้ดเป็น **diff เท่านั้น**
-3. **Language** — ขอคำอธิบาย logic ใน `src/claims/validate.ts` เป็น **ภาษาไทย 3 bullet** ไม่เกิน 20 คำต่อ bullet
+3. **Language** — เปิด dashboard ค้างไว้ แล้วสร้างใบเบิกด้วย `curl -X POST` (ตัวอย่างใน README): หน้าเว็บอัปเดตเองโดยไม่ต้อง refresh · ขอคำอธิบายว่าทำงานอย่างไร (`src/events.ts` + ฟังก์ชัน `connectLive` ใน `public/app.js`) เป็น **ภาษาไทย 3 bullet** ไม่เกิน 20 คำต่อ bullet
 
 ## Checklist (5 ข้อ)
 
@@ -45,28 +43,24 @@ repro steps ต้องไม่มีข้อมูลลับ — ตัด
 - [ ] ได้ผลตรงรูปแบบ ≤ 2 prompts ต่อโจทย์
 - [ ] Review diff ก่อน accept ทุกครั้ง
 
-## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 53
+## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 54
 
 **Mode:** ข้อ 1–2 ใช้ Agent · ข้อ 3 ใช้ Ask · **Session:** ใหม่ต่อข้อ
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/total.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### 1 · Repro steps
 
 ```text
 [Lab 6-1]
-งาน: แก้ยอดรวมใบเบิกผิด
+งาน: แก้การเรียงใบเบิกตามยอดรวมผิด
 Repro:
-$ curl localhost:3000/claims/CLM-0002
-→ "total": 1250.4999999999998
-  ควรเป็น 1250.5
-  (890.3 + 134.1 + 226.1)
-Scope: src/claims/total.ts
+$ curl 'http://localhost:3000/claims?month=2026-11&sort=total&order=desc'
+→ total ที่ได้: 790, 480, 450, 320, 3080,
+  2150, 208, 1590, 1460, 1250.4999999999998
+  ควรเป็น: 3080, 2150, 1590, 1460, ...
+Scope: src/claims/query.ts
   + test ตาม repro
-Done when: curl เดิมได้ 1250.5
-  และ npm test ผ่าน
+Done when: curl เดิมเรียง total
+  จากมากไปน้อย และ npm test ผ่าน
 Output: diff + ผล test เท่านั้น
 ```
 
@@ -90,14 +84,15 @@ Done when: มี test ใหม่
 
 ```text
 [Lab 6-3]
-อธิบาย logic ของ
-src/claims/validate.ts
+อธิบายว่า dashboard อัปเดตเองได้อย่างไร
+เมื่อมีใบเบิกใหม่ — ดูจาก src/events.ts
+และฟังก์ชัน connectLive ใน public/app.js
 ภาษา: ไทย 3 bullet
   ไม่เกิน 20 คำต่อ bullet
 Output: ไม่ต้องแสดงโค้ด
 ```
 
-repro ที่วางต้องไม่มี token / รหัสผ่าน / ข้อมูลจริง — ตัดออกก่อนวาง (เทคนิค 5) · ข้อ 1 ต้อง `npm start` ก่อน curl
+repro ที่วางต้องไม่มี token / รหัสผ่าน / ข้อมูลจริง — ตัดออกก่อนวาง (เทคนิค 5) · ข้อ 1 ต้อง `npm start` ก่อน curl · ข้อ 3 แนบเฉพาะ selection ของฟังก์ชัน ไม่ต้องแนบ `public/app.js` ทั้งไฟล์ (เทคนิค 2)
 
 ## บันทึกลง scoreboard
 
