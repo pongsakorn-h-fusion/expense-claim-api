@@ -1,8 +1,6 @@
 # Lab 2 · A/B: session เก่า vs context ที่ใช่ (25 นาที)
 
-> **ระบุ lab ทุก session:** ตั้งชื่อ chat `Lab 2` และขึ้นต้นทุก prompt ด้วย `[Lab 2]` (ข้อย่อย เช่น `[Lab 2-A]`) — platform ใช้แยก prompts / agent steps / tokens ต่อ lab เพื่อคำนวณ scoreboard
->
-> **Model:** Claude Sonnet 5.5 ทุก lab (ห้าม Auto) · ปิด skills / MCP server ที่ไม่ใช้ใน Configure Tools · ไม่เห็น Ask ใน picker → ตั้ง session target เป็น Local หรือใช้ Plan แทน (Edit mode ถูกรวมเข้า Agent แล้ว — ใช้ inline chat `Ctrl+I`)
+> chat ชื่อ `Lab 2` · ขึ้นต้นทุก prompt ด้วย `[Lab 2]` (ข้อย่อย เช่น `[Lab 2-A]`) · model **Claude Sonnet 5.5** (ห้าม Auto) — กติกากลางและวิธีแนบไฟล์: README หัวข้อ “กติกากลางทุก lab”
 
 ## แนวคิด — เทคนิค 2 Context Engineering
 
@@ -20,15 +18,7 @@ Branch นี้มี **test ที่ fail 1 ตัวโดยตั้งใ
 
 **A (8 นาที)** เปิด chat **`Lab 1-1`** (โจทย์แก้ bug ยอดรวมของ Lab 1) จาก Chat history แล้วพิมพ์ต่อใน session นั้น — ขึ้นต้นทุก prompt ด้วย `[Lab 2-A]` แก้ bug นี้ด้วย follow-up สั้น ๆ — บันทึกตัวเลข
 
-**B (8 นาที)** `git stash -u` เพื่อเก็บผลของ A แล้วเปิด session ใหม่ชื่อ `Lab 2-B` แนบไฟล์ที่เกี่ยวข้องเป็น context พร้อม error จริงจาก `npm test` — บันทึกตัวเลข
-
-```text
-งาน: แก้ bug ยอดรวมใบเบิกทศนิยมเพี้ยน
-Context: src/claims/total.ts และ tests/total.test.ts
-Error: expected 1250.5, received 1250.4999999999998
-ข้อจำกัด: ห้ามเปลี่ยน signature ของ calcTotal()
-Done when: npm test ผ่านทั้งหมด
-```
+**B (8 นาที)** `git stash -u` เพื่อเก็บผลของ A แล้วเปิด session ใหม่ชื่อ `Lab 2-B` แนบไฟล์ที่เกี่ยวข้องเป็น context พร้อม error จริงจาก `npm test` (prompt อยู่ในหัวข้อ B ด้านล่าง) — บันทึกตัวเลข
 
 **C (9 นาที)** สร้าง `.github/copilot-instructions.md` 4–6 บรรทัด (convention ของ repo นี้) แล้วทำ B ซ้ำใน session ใหม่
 
@@ -43,10 +33,6 @@ Done when: npm test ผ่านทั้งหมด
 ## Prompt พร้อมใช้ (GitHub Copilot) — สไลด์ 28
 
 **Mode:** Agent · **Model:** เดิม · **Session:** A ใช้ chat `Lab 1-1` · B / C ใช้ session ใหม่
-
-> คัดลอกข้อความในแต่ละ code block ไปใช้ได้ทันทีทั้ง GitHub Copilot Chat และ GitHub Copilot CLI
->
-> **เพิ่ม context file:** ใน Chat พิมพ์ `#` แล้วเลือกไฟล์ หรือกด `+` → **Files**; ใน CLI อ้างไฟล์ใน prompt ด้วย `@path` (เช่น `@src/claims/total.ts`). ตรวจให้แน่ใจว่าไฟล์ที่ระบุใน prompt ถูกเพิ่มเป็น context ก่อนส่ง
 
 ### A · chat Lab 1-1 + follow-up สั้น
 
