@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Claims</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23155e4b'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='monospace'>฿</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">฿</span>
+      <div>
+        <h1>ใบเบิกค่าใช้จ่าย</h1>
+        <p class="sub">expense-claim-api · <span class="lab-pill">LAB · ข้อมูลปลอม</span></p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <label class="month">
+        <span>เดือน</span>
+        <input type="month" id="month">
+      </label>
+      <a class="btn ghost" href="/claims/export.csv" id="export" download="claims.csv">Export CSV</a>
+      <button class="btn primary" id="new-claim" type="button">+ สร้างใบเบิก</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" id="kpis" aria-label="สรุปตามสถานะ"></section>
+
+    <div class="grid">
+      <section class="card claims" aria-labelledby="claims-title">
+        <div class="card-head">
+          <h2 id="claims-title">รายการใบเบิก <span class="count" id="claim-count"></span></h2>
+          <input type="search" id="search" placeholder="ค้นหา id หรือรายละเอียด…" aria-label="ค้นหา">
+        </div>
+        <div class="filters">
+          <div class="chips" id="status-chips" role="group" aria-label="กรองตามสถานะ"></div>
+          <select id="category-filter" aria-label="กรองตามหมวด"></select>
+          <select id="employee-filter" aria-label="กรองตามพนักงาน"></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>วันที่</th><th>พนักงาน</th><th>รายละเอียด</th><th>หมวด</th><th class="num">ยอดรวม (฿)</th><th>ใบเสร็จ</th><th>สถานะ</th></tr>
+            </thead>
+            <tbody id="claim-rows"></tbody>
+          </table>
+          <p class="empty" id="empty" hidden>ไม่พบใบเบิกตามเงื่อนไข</p>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card" aria-labelledby="cat-title">
+          <h2 id="cat-title">ตามหมวด <small>submitted + approved</small></h2>
+          <div id="categories" class="bars"></div>
+        </section>
+        <section class="card" aria-labelledby="budget-title">
+          <h2 id="budget-title">งบรายเดือนต่อคน</h2>
+          <div id="budgets" class="budgets"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Claim detail -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="d-title">
+    <div class="drawer-head">
+      <div>
+        <p class="mono muted" id="d-id"></p>
+        <h2 id="d-title"></h2>
+      </div>
+      <button class="icon-btn" id="drawer-close" type="button" aria-label="ปิด">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- New claim -->
+  <dialog id="claim-dialog" aria-labelledby="f-title">
+    <form id="claim-form" novalidate>
+      <div class="dialog-head">
+        <h2 id="f-title">สร้างใบเบิก</h2>
+        <button class="icon-btn" type="button" data-close aria-label="ปิด">✕</button>
+      </div>
+      <div class="form-grid">
+        <label>พนักงาน <select name="employeeId" id="f-employee"></select><span class="err" data-err="employeeId"></span></label>
+        <label>วันที่ <input type="date" name="date"><span class="err" data-err="date"></span></label>
+        <label>หมวด <select name="category" id="f-category"></select><span class="err" data-err="category"></span></label>
+        <label class="wide">รายละเอียด <input name="description" placeholder="เช่น Client lunch"><span class="err" data-err="description"></span></label>
+        <label class="wide"><span>ลิงก์ใบเสร็จ <span class="muted">(ไม่บังคับ)</span></span><input name="receiptUrl" placeholder="https://receipts.example.test/r/…"><span class="err" data-err="receiptUrl"></span></label>
+      </div>
+      <fieldset class="lines">
+        <legend>รายการ</legend>
+        <div class="line-head"><span>รายการ</span><span>ราคา/หน่วย</span><span>จำนวน</span><span></span></div>
+        <div id="f-lines"></div>
+        <span class="err" data-err="lines"></span>
+        <button class="btn ghost small" type="button" id="add-line">+ เพิ่มรายการ</button>
+      </fieldset>
+      <div class="dialog-foot">
+        <p class="live-total">ยอดรวม <strong class="mono" id="f-total">0</strong> ฿</p>
+        <div>
+          <button class="btn ghost" type="button" data-close>ยกเลิก</button>
+          <button class="btn primary" type="submit">ส่งใบเบิก</button>
+        </div>
+      </div>
+      <p class="hint">กฎตรวจข้อมูลทั้งหมดอยู่ที่ API (<code>src/claims/validate.ts</code>) — หน้านี้แสดง error ที่ API ตอบกลับมาตามช่อง</p>
+    </form>
+  </dialog>
+
+  <!-- API console -->
+  <section class="console" id="console" aria-labelledby="console-title">
+    <button class="console-toggle" id="console-toggle" type="button" aria-expanded="false">
+      <span id="console-title">API console</span>
+      <span class="console-last mono" id="console-last">ยังไม่มี request</span>
+      <span class="chev">▴</span>
+    </button>
+    <div class="console-body" id="console-body" hidden>
+      <ol id="console-log"></ol>
+    </div>
+  </section>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
