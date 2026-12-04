@@ -2,8 +2,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { claimsRouter } from "./claims/routes";
-import { getEmployee, listEmployees } from "./employees";
+import { listClaims, resetStore } from "./claims/store";
+import { employeesRouter } from "./employeeRoutes";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
+import { publish, streamEvents } from "./events";
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 
@@ -11,12 +13,14 @@ export function createApp() {
   const app = express();
   app.use(express.json());
   app.use(express.static(publicDir));
+  app.get("/events", streamEvents);
   app.use("/claims", claimsRouter);
-  app.get("/employees", (_req, res) => {
-    res.json(listEmployees());
-  });
-  app.get("/employees/:id", (req, res) => {
-    res.json(getEmployee(req.params.id));
+  app.use("/employees", employeesRouter);
+  // Lab convenience: puts the 10 seed claims back without restarting the server.
+  app.post("/demo/reset", (req, res) => {
+    resetStore();
+    publish(req, "store.reset");
+    res.json({ ok: true, claims: listClaims().length });
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
